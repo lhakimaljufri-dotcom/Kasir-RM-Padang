@@ -1,0 +1,6 @@
+{
+  "name": "PadangPOS Script",
+  "description": "Generator dan simulasi lengkap Google Apps Script untuk kasir, manajemen menu, cetak struk thermal, dan laporan harian Rumah Makan Padang berbasis Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
