@@ -184,7 +184,7 @@ export function PosView({
       <div className="mb-6 flex flex-col gap-3 border-b border-[#E5E3DD] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium text-[#57534E]">
-            Simulasi Web App Google Apps Script · {config.namaRestoran}
+            Terhubung ke Google Sheets · {config.namaRestoran}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#18181B] sm:text-3xl">
             Kasir Rumah Makan Padang
@@ -237,7 +237,24 @@ export function PosView({
             </div>
           </div>
 
-          {filteredMenu.length === 0 ? (
+          {menu.length === 0 ? (
+            <div className="rounded-xl border border-[#E5E3DD] bg-white px-6 py-16 text-center">
+              <UtensilsCrossed className="mx-auto h-8 w-8 text-[#A8A29E]" />
+              <p className="mt-3 text-sm font-medium text-[#18181B]">
+                Sheet Menu masih kosong
+              </p>
+              <p className="mt-1 text-xs text-[#57534E]">
+                Tambahkan lauk atau minuman di tab Menu untuk mulai mencatat transaksi ke Google Sheets.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('menu')}
+                className="mt-4 rounded-lg bg-[#8F1D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#741619] cursor-pointer"
+              >
+                Kelola Menu
+              </button>
+            </div>
+          ) : filteredMenu.length === 0 ? (
             <div className="rounded-xl border border-[#E5E3DD] bg-white px-6 py-16 text-center">
               <UtensilsCrossed className="mx-auto h-8 w-8 text-[#A8A29E]" />
               <p className="mt-3 text-sm font-medium text-[#18181B]">

@@ -173,7 +173,7 @@ export function ReportView({ transactions, onViewReceipt }: ReportViewProps) {
       <div className="mb-6 flex flex-col gap-4 border-b border-[#E5E3DD] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium text-[#57534E]">
-            Simulasi sheet Transaksi & Detail_Transaksi dari Google Sheets
+            Data langsung dari sheet Transaksi & Detail_Transaksi
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#18181B] sm:text-3xl">
             Laporan Penjualan Harian

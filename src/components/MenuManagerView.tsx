@@ -1,16 +1,17 @@
-import { FormEvent, useState } from 'react';
-import { Pencil, Plus, RotateCcw, Trash2, Check, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { Pencil, Plus, RefreshCw, Trash2, X, Save } from 'lucide-react';
 import { MenuCategory, MenuItem, RestaurantConfig } from '../types';
 import { formatRupiah } from '../utils/format';
 
 interface MenuManagerViewProps {
   config: RestaurantConfig;
   menu: MenuItem[];
-  onUpdateConfig: (next: RestaurantConfig) => void;
+  onSaveConfig: (next: RestaurantConfig) => void;
   onAddMenu: (item: Omit<MenuItem, 'id'>) => void;
   onUpdateMenu: (item: MenuItem) => void;
   onDeleteMenu: (id: string) => void;
-  onResetDefaults: () => void;
+  onRefreshFromSheet: () => void;
+  isSyncing: boolean;
 }
 
 const CATEGORY_OPTIONS: MenuCategory[] = [
@@ -33,18 +34,23 @@ const EMPTY_FORM = {
 export function MenuManagerView({
   config,
   menu,
-  onUpdateConfig,
+  onSaveConfig,
   onAddMenu,
   onUpdateMenu,
   onDeleteMenu,
-  onResetDefaults,
+  onRefreshFromSheet,
+  isSyncing,
 }: MenuManagerViewProps) {
   const [section, setSection] = useState<'menu' | 'pengaturan'>('menu');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
-  const [savedFlag, setSavedFlag] = useState(false);
+  const [draftConfig, setDraftConfig] = useState<RestaurantConfig>(config);
+
+  useEffect(() => {
+    setDraftConfig(config);
+  }, [config]);
 
   const openAddForm = () => {
     setEditingId(null);
@@ -115,9 +121,9 @@ export function MenuManagerView({
     setFormError('');
   };
 
-  const flashConfigSaved = () => {
-    setSavedFlag(true);
-    setTimeout(() => setSavedFlag(false), 1600);
+  const handleConfigSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    onSaveConfig(draftConfig);
   };
 
   return (
@@ -125,7 +131,7 @@ export function MenuManagerView({
       <div className="mb-6 flex flex-col gap-4 border-b border-[#E5E3DD] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium text-[#57534E]">
-            Tersinkron otomatis ke simulasi kasir & kode Code.gs
+            Tersinkron langsung ke sheet Menu & Pengaturan (dengan konfirmasi)
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#18181B] sm:text-3xl">
             Kelola Menu & Pengaturan RM
@@ -160,29 +166,26 @@ export function MenuManagerView({
 
           <button
             type="button"
-            onClick={onResetDefaults}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E3DD] bg-white px-3.5 py-2 text-xs font-medium text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#18181B] whitespace-nowrap cursor-pointer min-h-[38px]"
+            onClick={onRefreshFromSheet}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E3DD] bg-white px-3.5 py-2 text-xs font-medium text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#18181B] whitespace-nowrap cursor-pointer disabled:opacity-50 min-h-[38px]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset Awal</span>
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
           </button>
         </div>
       </div>
 
       {section === 'menu' ? (
         <div className="space-y-5">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-[#57534E]">
-              Semua perubahan harga, stok, atau menu baru langsung masuk ke variabel{' '}
-              <code className="rounded bg-[#EFEDE7] px-1.5 py-0.5 font-mono text-xs text-[#18181B]">
-                INITIAL_MENU
-              </code>{' '}
-              di <code className="font-mono text-xs text-[#18181B]">Code.gs</code>.
+              Setiap perubahan ditulis ke tab <code className="rounded bg-[#EFEDE7] px-1.5 py-0.5 font-mono text-xs text-[#18181B]">Menu</code> di Google Sheets Anda.
             </p>
             <button
               type="button"
               onClick={openAddForm}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#8F1D21] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#741619] whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#8F1D21] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#741619] whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto min-h-[40px]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Menu</span>
@@ -323,7 +326,7 @@ export function MenuManagerView({
                   type="submit"
                   className="rounded-lg bg-[#8F1D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#741619] cursor-pointer"
                 >
-                  {editingId ? 'Simpan Perubahan' : 'Tambahkan Menu'}
+                  {editingId ? 'Simpan ke Sheet' : 'Tambahkan ke Sheet'}
                 </button>
               </div>
             </form>
@@ -345,61 +348,69 @@ export function MenuManagerView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E3DD]">
-                  {menu.map((item) => (
-                    <tr key={item.id} className="transition-colors hover:bg-[#FAF9F6]">
-                      <td className="px-4 py-3 font-mono text-xs text-[#57534E]">{item.kode}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-[#18181B]">{item.nama}</div>
-                        {item.deskripsi && (
-                          <div className="max-w-md truncate text-xs text-[#78716C]">
-                            {item.deskripsi}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[#57534E]">{item.kategori}</td>
-                      <td className="px-4 py-3 text-right font-mono text-sm font-medium text-[#18181B] tabular-nums">
-                        {formatRupiah(item.harga)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-sm tabular-nums text-[#18181B]">
-                        {item.stok}
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateMenu({ ...item, tersedia: !item.tersedia })
-                          }
-                          className={`text-xs font-medium underline-offset-2 hover:underline cursor-pointer ${
-                            item.tersedia && item.stok > 0
-                              ? 'text-[#15803D]'
-                              : 'text-[#B45309]'
-                          }`}
-                        >
-                          {item.tersedia && item.stok > 0 ? 'Tersedia' : 'Habis / Nonaktif'}
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(item)}
-                            aria-label={`Edit ${item.nama}`}
-                            className="rounded-md p-1.5 text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#18181B] cursor-pointer"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteMenu(item.id)}
-                            aria-label={`Hapus ${item.nama}`}
-                            className="rounded-md p-1.5 text-[#57534E] hover:bg-[#DC2626]/10 hover:text-[#DC2626] cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                  {menu.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-12 text-center text-xs text-[#57534E]">
+                        Belum ada menu di sheet Menu. Klik &ldquo;Tambah Menu&rdquo; untuk menambahkan baris pertama.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    menu.map((item) => (
+                      <tr key={item.id} className="transition-colors hover:bg-[#FAF9F6]">
+                        <td className="px-4 py-3 font-mono text-xs text-[#57534E]">{item.kode}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-[#18181B]">{item.nama}</div>
+                          {item.deskripsi && (
+                            <div className="max-w-md truncate text-xs text-[#78716C]">
+                              {item.deskripsi}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#57534E]">{item.kategori}</td>
+                        <td className="px-4 py-3 text-right font-mono text-sm font-medium text-[#18181B] tabular-nums">
+                          {formatRupiah(item.harga)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-sm tabular-nums text-[#18181B]">
+                          {item.stok}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateMenu({ ...item, tersedia: !item.tersedia })
+                            }
+                            className={`text-xs font-medium underline-offset-2 hover:underline cursor-pointer ${
+                              item.tersedia && item.stok > 0
+                                ? 'text-[#15803D]'
+                                : 'text-[#B45309]'
+                            }`}
+                          >
+                            {item.tersedia && item.stok > 0 ? 'Tersedia' : 'Habis / Nonaktif'}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(item)}
+                              aria-label={`Edit ${item.nama}`}
+                              className="rounded-md p-1.5 text-[#57534E] hover:bg-[#F3F1EC] hover:text-[#18181B] cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteMenu(item.id)}
+                              aria-label={`Hapus ${item.nama}`}
+                              className="rounded-md p-1.5 text-[#57534E] hover:bg-[#DC2626]/10 hover:text-[#DC2626] cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -407,16 +418,21 @@ export function MenuManagerView({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="rounded-xl border border-[#E5E3DD] bg-white p-6">
-            <div className="mb-5 flex items-center justify-between">
+          <form
+            onSubmit={handleConfigSubmit}
+            className="rounded-xl border border-[#E5E3DD] bg-white p-6"
+          >
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-bold text-[#18181B]">
                 Identitas Rumah Makan & Aturan Struk
               </h2>
-              {savedFlag && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D]">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan otomatis
-                </span>
-              )}
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8F1D21] px-4 py-2 text-xs font-semibold text-white hover:bg-[#741619] cursor-pointer min-h-[38px]"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Simpan ke Sheet Pengaturan</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -427,11 +443,8 @@ export function MenuManagerView({
                 <input
                   id="cfg-nama"
                   type="text"
-                  value={config.namaRestoran}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, namaRestoran: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.namaRestoran}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, namaRestoran: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -443,11 +456,8 @@ export function MenuManagerView({
                 <input
                   id="cfg-slogan"
                   type="text"
-                  value={config.slogan}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, slogan: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.slogan}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, slogan: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -459,11 +469,8 @@ export function MenuManagerView({
                 <input
                   id="cfg-alamat"
                   type="text"
-                  value={config.alamat}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, alamat: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.alamat}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, alamat: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -475,11 +482,8 @@ export function MenuManagerView({
                 <input
                   id="cfg-telp"
                   type="text"
-                  value={config.telepon}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, telepon: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.telepon}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, telepon: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -491,11 +495,10 @@ export function MenuManagerView({
                 <input
                   id="cfg-kasir"
                   type="text"
-                  value={config.namaKasirDefault}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, namaKasirDefault: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.namaKasirDefault}
+                  onChange={(e) =>
+                    setDraftConfig({ ...draftConfig, namaKasirDefault: e.target.value })
+                  }
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -508,14 +511,13 @@ export function MenuManagerView({
                   id="cfg-bungkus"
                   type="number"
                   min={0}
-                  value={config.biayaBungkus}
-                  onChange={(e) => {
-                    onUpdateConfig({
-                      ...config,
+                  value={draftConfig.biayaBungkus}
+                  onChange={(e) =>
+                    setDraftConfig({
+                      ...draftConfig,
                       biayaBungkus: Math.max(0, Number(e.target.value) || 0),
-                    });
-                    flashConfigSaved();
-                  }}
+                    })
+                  }
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -529,14 +531,13 @@ export function MenuManagerView({
                   type="number"
                   min={1}
                   max={99}
-                  value={config.jumlahMeja}
-                  onChange={(e) => {
-                    onUpdateConfig({
-                      ...config,
+                  value={draftConfig.jumlahMeja}
+                  onChange={(e) =>
+                    setDraftConfig({
+                      ...draftConfig,
                       jumlahMeja: Math.max(1, Math.min(99, Number(e.target.value) || 1)),
-                    });
-                    flashConfigSaved();
-                  }}
+                    })
+                  }
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -550,14 +551,13 @@ export function MenuManagerView({
                   type="number"
                   min={0}
                   max={25}
-                  value={config.pajakPersen}
-                  onChange={(e) => {
-                    onUpdateConfig({
-                      ...config,
+                  value={draftConfig.pajakPersen}
+                  onChange={(e) =>
+                    setDraftConfig({
+                      ...draftConfig,
                       pajakPersen: Math.max(0, Math.min(25, Number(e.target.value) || 0)),
-                    });
-                    flashConfigSaved();
-                  }}
+                    })
+                  }
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
@@ -571,12 +571,9 @@ export function MenuManagerView({
                     <button
                       key={w}
                       type="button"
-                      onClick={() => {
-                        onUpdateConfig({ ...config, lebarStruk: w });
-                        flashConfigSaved();
-                      }}
+                      onClick={() => setDraftConfig({ ...draftConfig, lebarStruk: w })}
                       className={`rounded-md py-2 text-xs font-medium cursor-pointer ${
-                        config.lebarStruk === w
+                        draftConfig.lebarStruk === w
                           ? 'bg-white text-[#18181B] shadow-xs'
                           : 'text-[#57534E]'
                       }`}
@@ -591,14 +588,15 @@ export function MenuManagerView({
                 <label className="inline-flex items-center gap-2.5 text-sm text-[#18181B] cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={config.aktifPajak}
-                    onChange={(e) => {
-                      onUpdateConfig({ ...config, aktifPajak: e.target.checked });
-                      flashConfigSaved();
-                    }}
+                    checked={draftConfig.aktifPajak}
+                    onChange={(e) =>
+                      setDraftConfig({ ...draftConfig, aktifPajak: e.target.checked })
+                    }
                     className="h-4 w-4 rounded accent-[#8F1D21]"
                   />
-                  <span>Aktifkan perhitungan Pajak PB1 ({config.pajakPersen}%) di setiap nota</span>
+                  <span>
+                    Aktifkan perhitungan Pajak PB1 ({draftConfig.pajakPersen}%) di setiap nota
+                  </span>
                 </label>
               </div>
 
@@ -609,16 +607,13 @@ export function MenuManagerView({
                 <input
                   id="cfg-footer"
                   type="text"
-                  value={config.footerStruk}
-                  onChange={(e) => {
-                    onUpdateConfig({ ...config, footerStruk: e.target.value });
-                    flashConfigSaved();
-                  }}
+                  value={draftConfig.footerStruk}
+                  onChange={(e) => setDraftConfig({ ...draftConfig, footerStruk: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E3DD] px-3 py-2 text-sm focus:border-[#8F1D21] focus:outline-none min-h-[40px]"
                 />
               </div>
             </div>
-          </div>
+          </form>
 
           <div className="rounded-xl border border-[#E5E3DD] bg-white p-6">
             <h2 className="text-sm font-bold text-[#18181B]">Pratinjau Kepala Struk</h2>
@@ -627,32 +622,32 @@ export function MenuManagerView({
             </p>
             <div className="mt-4 rounded-lg border border-dashed border-[#D0CDC5] bg-[#FAF9F6] p-5 font-mono text-xs text-[#18181B]">
               <div className="text-center">
-                <div className="text-sm font-bold uppercase">{config.namaRestoran}</div>
-                <div className="text-[11px] text-[#57534E]">{config.slogan}</div>
-                <div className="mt-1 text-[11px] text-[#57534E]">{config.alamat}</div>
-                <div className="text-[11px] text-[#57534E]">Telp: {config.telepon}</div>
+                <div className="text-sm font-bold uppercase">{draftConfig.namaRestoran}</div>
+                <div className="text-[11px] text-[#57534E]">{draftConfig.slogan}</div>
+                <div className="mt-1 text-[11px] text-[#57534E]">{draftConfig.alamat}</div>
+                <div className="text-[11px] text-[#57534E]">Telp: {draftConfig.telepon}</div>
               </div>
               <hr className="my-3 border-t border-dashed border-[#A8A29E]" />
               <div className="space-y-1 text-[11px] text-[#57534E]">
                 <div className="flex justify-between">
                   <span>Kertas Thermal</span>
-                  <span className="text-[#18181B]">{config.lebarStruk}</span>
+                  <span className="text-[#18181B]">{draftConfig.lebarStruk}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Pajak PB1</span>
                   <span className="text-[#18181B]">
-                    {config.aktifPajak ? `${config.pajakPersen}% Aktif` : 'Nonaktif'}
+                    {draftConfig.aktifPajak ? `${draftConfig.pajakPersen}% Aktif` : 'Nonaktif'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span>Biaya Bungkus</span>
                   <span className="text-[#18181B] tabular-nums">
-                    {formatRupiah(config.biayaBungkus)}
+                    {formatRupiah(draftConfig.biayaBungkus)}
                   </span>
                 </div>
               </div>
               <hr className="my-3 border-t border-dashed border-[#A8A29E]" />
-              <p className="text-center text-[11px] text-[#57534E]">{config.footerStruk}</p>
+              <p className="text-center text-[11px] text-[#57534E]">{draftConfig.footerStruk}</p>
             </div>
           </div>
         </div>
